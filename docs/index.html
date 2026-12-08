@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Low-Poly Wooden Crate — Interactive 3D Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f141c;
+      color: #eef2f7;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 14px 24px;
+      background: #131923;
+      border-bottom: 1px solid #263244;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header p { margin: 2px 0 0; color: #98a6b8; font-size: 0.85rem; }
+    .controls { display: flex; gap: 8px; }
+    button, a.btn {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid #263244;
+      background: #171e29;
+      color: #eef2f7;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button.active { border-color: #e09145; color: #e09145; }
+    #viewport { flex: 1; width: 100%; min-height: 540px; background: #262f3f; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Low-Poly Wooden Crate — 3D Interactive Preview</h1>
+      <p>Drag to orbit &bull; Scroll to zoom &bull; Built from <code>create_crate_project.py</code></p>
+    </div>
+    <div class="controls">
+      <button id="toggleOrbit" class="active" type="button">Auto-Orbit: On</button>
+      <button id="resetCam" type="button">Reset View</button>
+      <a class="btn" href="https://github.com/ravirio06/Low-poly-crate-github" target="_blank">GitHub Repo</a>
+    </div>
+  </header>
+  <div id="viewport"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x262f3f);
+
+    const aspect = container.clientWidth / container.clientHeight;
+    const frustum = 5.4;
+    const camera = new THREE.OrthographicCamera(
+      (-frustum * aspect) / 2,
+      (frustum * aspect) / 2,
+      frustum / 2,
+      -frustum / 2,
+      0.1,
+      100
+    );
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    const setDefaultCamera = () => {
+      camera.position.set(4.6, 4.0, 6.6);
+      controls.target.set(0, 0.85, 0);
+      controls.update();
+    };
+    setDefaultCamera();
+
+    scene.add(new THREE.HemisphereLight(0xcfd8e3, 0x2a313b, 0.95));
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.3);
+    key.position.set(2.5, 6.5, 4.5);
+    key.castShadow = true;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xd9e6ff, 0.95);
+    fill.position.set(-4.5, 3.8, -1.5);
+    scene.add(fill);
+
+    const makeMat = (r, g, b, roughness = 0.72, metalness = 0.0) =>
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(r, g, b), roughness, metalness });
+
+    const wood = makeMat(0.42, 0.20, 0.075);
+    const woodLight = makeMat(0.58, 0.31, 0.12);
+    const woodDark = makeMat(0.29, 0.12, 0.045);
+    const metal = makeMat(0.075, 0.085, 0.095, 0.38, 0.65);
+    const groundMat = makeMat(0.16, 0.19, 0.22, 0.85);
+
+    const blenderRoot = new THREE.Group();
+    blenderRoot.rotation.x = -Math.PI / 2;
+    scene.add(blenderRoot);
+
+    const crateGroup = new THREE.Group();
+    blenderRoot.add(crateGroup);
+
+    function addBox(parent, pos, size, mat, cast = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), mat);
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+    }
+
+    addBox(blenderRoot, [0, 0, -0.13], [24, 24, 0.20], groundMat, false);
+    const W = 2.8, D = 1.8, bottom = 0.10, boardH = 0.34;
+    [-0.56, 0.0, 0.56].forEach((y, i) =>
+      addBox(crateGroup, [0, y, 0.02], [W - 0.12, 0.50, 0.16], i === 1 ? woodDark : wood)
+    );
+    [["Front", -D / 2, 0], ["Back", D / 2, 1]].forEach(([, y, offset]) => {
+      for (let row = 0; row < 3; row++) {
+        const z = bottom + 0.22 + row * 0.43;
+        addBox(crateGroup, [0, y, z], [W, 0.12, boardH], (row + offset) % 2 ? woodLight : wood);
+      }
+    });
+    [-W / 2, W / 2].forEach((x) => {
+      for (let row = 0; row < 3; row++) {
+        const z = bottom + 0.22 + row * 0.43;
+        addBox(crateGroup, [x, 0, z], [0.12, D - 0.12, boardH], row % 2 ? wood : woodLight);
+      }
+    });
+    [-W / 2 + 0.09, W / 2 - 0.09].forEach((x) => {
+      [-D / 2 + 0.09, D / 2 - 0.09].forEach((y) => {
+        addBox(crateGroup, [x, y, 0.92], [0.18, 0.18, 1.60], woodDark);
+      });
+    });
+    [-D / 2 + 0.05, D / 2 - 0.05].forEach((y) => {
+      addBox(crateGroup, [0, y, 1.73], [W, 0.16, 0.16], woodLight);
+    });
+    [-W / 2 + 0.05, W / 2 - 0.05].forEach((x) => {
+      addBox(crateGroup, [x, 0, 1.73], [0.16, D - 0.12, 0.16], wood);
+    });
+    const nailGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.018, 8);
+    [-1.20, -0.55, 0.55, 1.20].forEach((x) => {
+      [0.52, 0.95, 1.38].forEach((z) => {
+        const nail = new THREE.Mesh(nailGeo, metal);
+        nail.position.set(x, -D / 2 - 0.068, z);
+        nail.castShadow = true;
+        crateGroup.add(nail);
+      });
+    });
+
+    let autoOrbit = true;
+    const toggleBtn = document.getElementById('toggleOrbit');
+    toggleBtn.addEventListener('click', () => {
+      autoOrbit = !autoOrbit;
+      toggleBtn.textContent = `Auto-Orbit: ${autoOrbit ? 'On' : 'Off'}`;
+      toggleBtn.classList.toggle('active', autoOrbit);
+    });
+    document.getElementById('resetCam').addEventListener('click', setDefaultCamera);
+
+    window.addEventListener('resize', () => {
+      const a = container.clientWidth / container.clientHeight;
+      camera.left = (-frustum * a) / 2;
+      camera.right = (frustum * a) / 2;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (autoOrbit) crateGroup.rotation.z += 0.008;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
