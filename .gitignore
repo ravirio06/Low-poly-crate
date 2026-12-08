@@ -1,0 +1,18 @@
+# Blender backup & autosave files
+*.blend1
+*.blend2
+*.blend@
+
+# Generated render / binary outputs (keep preview/low_poly_crate_render.png)
+/low_poly_crate.blend
+/low_poly_crate_render.png
+/milestone4_orbit_clip.mp4
+
+# Python
+__pycache__/
+*.py[cod]
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
